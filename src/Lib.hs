@@ -61,12 +61,20 @@ bounceVelocity :: (Int, Int) -> (Double, Double) -> Double -> (Int, Int) -> (Dou
 bounceVelocity (ballX, ballY) (vx, vy) radius (mouseX, mouseY) = (vx - 2*projX, vy - 2*projY) where
     dx = fromIntegral (mouseX - ballX)
     dy = fromIntegral (mouseY - ballY)
-    distanceSquared = dx * dx + dy * dy
-    dlen = sqrt (distanceSquared)
+    dlen = sqrt (dx * dx + dy * dy)
     (dnormX, dnormY) = vecMult (dx, dy) (1/dlen)
     (drx, dry) = (dnormX * radius, dnormY * radius)
     (projX, projY) = vecMult (drx, dry) ((vx * drx + vy * dry) / (drx^2 + dry^2))
     
+defaultSpeed = 500
+
+normalizeSpeed (x, y) vel = result 
+  where
+    magnitude = sqrt (x*x + y*y)
+    targetSpeed = defaultSpeed * vel
+    result = if magnitude == 0
+        then (targetSpeed, 0)
+        else (x * targetSpeed / magnitude, y * targetSpeed / magnitude)
 
 -- The game screen: takes signals for the velocity of the
 -- ball and the current mouse position; outputs a picture
@@ -89,8 +97,8 @@ pball = proc (vel,mpos) -> do
       let bounceEv = mapMerge (\_-> (negate xVel, yVel)) (\_-> (xVel, negate yVel)) (\_ _ -> (negate xVel, negate yVel)) xbounce ybounce
       let intersectEv = mouseIntersect `tag` (bounceVelocity (wxPointToTuple ballPos) (xVel, yVel) 12.5 (wxPointToTuple mpos))
       let evs = lMerge bounceEv intersectEv
-      let sfEvs (x,y) = arr (\vel -> (x*vel, y*vel))
-      (xVel, yVel) <- drSwitch (arr (\x->(x*100, x*100))) -< (vel, fmap (\x-> sfEvs x) evs)
+      let sfEvs (x,y) = arr (\vel -> normalizeSpeed (x,y) vel)
+      (xVel, yVel) <- drSwitch (arr (\x-> normalizeSpeed (defaultSpeed, defaultSpeed) x)) -< (vel, fmap sfEvs evs)
 
       let paddleS = paddle mpos
       let paddlePicS = wxWithColor WX.green $ wxPicFill $ wxellipse paddleS
@@ -119,7 +127,7 @@ pbgame = wxHBox $ proc (vel,restart) -> do
 pbcontrol :: WXGUI (Event ()) (Double,Event ())
 pbcontrol = wxVBox $ proc gameOver -> do
   rec _ <- wxtext id -< (ttext ("Speed: " ++ (show vel))) 
-      v <- wxslider Vert 5 15 (sselection 10) -< id
+      v <- wxslider Vert 1 10 (sselection 5) -< id
       let vel = (fromIntegral v / 10)
       stopped <- wxBoxSF (hold False)
         -< (playAgain `tag` False) `merge` (gameOver `tag` True)
