@@ -53,20 +53,20 @@ isMouseBounce ballPos radius mousePos = not (distanceSquared > radiusSquared || 
     distanceSquared = dx * dx + dy * dy
     radiusSquared = radius * radius
 
+vecMult (x, y) n = (x * n, y * n)  
+wxPointToTuple:: WX.Point -> (Int, Int)
+wxPointToTuple p = (WX.pointX p , WX.pointY p)
 
-bounceVelocity :: WX.Point -> (Double, Double) -> Double -> WX.Point -> (Double, Double)
-bounceVelocity ballPos (vx, vy) radius mousePos =
-    let dx = fromIntegral (WX.pointX ballPos - WX.pointX mousePos)
-        dy = fromIntegral (WX.pointY ballPos - WX.pointY mousePos)
-        distanceSquared = dx * dx + dy * dy
-        radiusSquared = radius * radius
-        velocityAlongNormal = vx * dx + vy * dy
-        reflectionScale = 2 * velocityAlongNormal / distanceSquared
-        in 
-        -- if (distanceSquared > radiusSquared || distanceSquared == 0 || velocityAlongNormal >= 0)
-        --     then (vx, vy)
-        --     else 
-                (vx - reflectionScale * dx, vy - reflectionScale * dy)
+bounceVelocity :: (Int, Int) -> (Double, Double) -> Double -> (Int, Int) -> (Double, Double)
+bounceVelocity (ballX, ballY) (vx, vy) radius (mouseX, mouseY) = (vx - 2*projX, vy - 2*projY) where
+    dx = fromIntegral (mouseX - ballX)
+    dy = fromIntegral (mouseY - ballY)
+    distanceSquared = dx * dx + dy * dy
+    dlen = sqrt (distanceSquared)
+    (dnormX, dnormY) = vecMult (dx, dy) (1/dlen)
+    (drx, dry) = (dnormX * radius, dnormY * radius)
+    (projX, projY) = vecMult (drx, dry) ((vx * drx + vy * dry) / (drx^2 + dry^2))
+    
 
 
 -- The game screen: takes signals for the velocity of the
@@ -74,35 +74,28 @@ bounceVelocity ballPos (vx, vy) radius mousePos =
 -- of the game and a game-over event.
 pball :: SF (Double,WX.Point) (WXPicture,Event ())
 pball = proc (vel,mpos) -> do
-  rec xi <- integral -< xvel'
-      yi <- integral -< yvel'
+  rec xi <- integral -< xVel
+      yi <- integral -< yVel
       let xpos = 30 + xi
       let ypos = 30 + yi
       let ballPoint = WX.point (round (xpos - 12.5)) (round (ypos - 12.5))
       let ballS = WX.rect ballPoint (WX.sz 25 25)
       let ballPicS = wxWithColor (color ballColor) $ wxPicFill $ wxellipse ballS
+      let ballPos = WX.point (round (xpos - 0.5)) (round (ypos -0.5))
+      let ballPosPic = wxWithColor WX.red $ wxellipse (WX.rect ballPos (WX.sz 1 1))
       xbounce <- edge -< ((xpos > 375) || (xpos < 45))
-      ybounce <- edge -< ((ypos < 45) || (xpos > 375))
-      mouseIntersect <- edge -< intersectsMouse ballPoint 25 mpos
+      ybounce <- edge -< ((ypos < 45) || (ypos > 375))
+      mouseIntersect <- edge -< intersectsMouse ballPos 12.5 mpos
       ballColor <- accumHold Black -< mouseIntersect `tag` colorCycle
-    --   let hitPaddle = WX.rectOverlaps ballS paddleS
-      -- xdir <- accumHold 1 -< xbounce `tag` negate
-      -- ydir <- accumHold 1 -< ybounce `tag` negate 
-      -- hitPaddle <- edge -< WX.rectOverlaps ballS paddleS
-      -- let xvel = xdir * vel
-      -- let yvel = ydir * vel
-      mouseBounce <- edge -< isMouseBounce ballPoint 25 mpos
-      let velocity (xVel, yVel) = 
-            event 
-                (vel, vel) 
-                (\vel-> if(isEvent mouseBounce) then bounceVelocity ballPoint (xVel, yVel) 25 mpos else vel)
-                (mapMerge (\_-> (negate xVel, yVel)) (\_-> (xVel, negate yVel)) (\_ _ -> (negate xVel, negate yVel)) xbounce ybounce)
-      (xvel', yvel') <- accumHold (10, 10) -< lMerge mouseBounce (lMerge ybounce xbounce) `tag` velocity
-    --   let (xBounceV, yBounceV) = if hitPaddle then bounceVelocity (WX.point (round xi) (round yi)) (xvel, yvel) 25 mpos else (xvel, yvel)
+      let bounceEv = mapMerge (\_-> (negate xVel, yVel)) (\_-> (xVel, negate yVel)) (\_ _ -> (negate xVel, negate yVel)) xbounce ybounce
+      let intersectEv = mouseIntersect `tag` (bounceVelocity (wxPointToTuple ballPos) (xVel, yVel) 12.5 (wxPointToTuple mpos))
+      let evs = lMerge bounceEv intersectEv
+      (xVel, yVel) <- drSwitch (constant (75, 75)) -< (vel, fmap (\x-> constant x) evs)
+
       let paddleS = paddle mpos
       let paddlePicS = wxWithColor WX.green $ wxPicFill $ wxellipse paddleS
       gameOver <- edge -< ypos > 450
-      let gamePic = walls `wxPicOver` paddlePicS `wxPicOver` ballPicS `wxPicOver` bg
+      let gamePic = walls `wxPicOver` ballPosPic `wxPicOver` paddlePicS `wxPicOver` ballPicS `wxPicOver` bg
   returnA -< (gamePic,gameOver)
 
 -- The game-over screen.
