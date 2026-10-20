@@ -68,7 +68,6 @@ bounceVelocity (ballX, ballY) (vx, vy) radius (mouseX, mouseY) = (vx - 2*projX, 
     (projX, projY) = vecMult (drx, dry) ((vx * drx + vy * dry) / (drx^2 + dry^2))
     
 
-
 -- The game screen: takes signals for the velocity of the
 -- ball and the current mouse position; outputs a picture
 -- of the game and a game-over event.
@@ -90,7 +89,8 @@ pball = proc (vel,mpos) -> do
       let bounceEv = mapMerge (\_-> (negate xVel, yVel)) (\_-> (xVel, negate yVel)) (\_ _ -> (negate xVel, negate yVel)) xbounce ybounce
       let intersectEv = mouseIntersect `tag` (bounceVelocity (wxPointToTuple ballPos) (xVel, yVel) 12.5 (wxPointToTuple mpos))
       let evs = lMerge bounceEv intersectEv
-      (xVel, yVel) <- drSwitch (constant (75, 75)) -< (vel, fmap (\x-> constant x) evs)
+      let sfEvs (x,y) = arr (\vel -> (x*vel, y*vel))
+      (xVel, yVel) <- drSwitch (arr (\x->(x*100, x*100))) -< (vel, fmap (\x-> sfEvs x) evs)
 
       let paddleS = paddle mpos
       let paddlePicS = wxWithColor WX.green $ wxPicFill $ wxellipse paddleS
@@ -120,11 +120,11 @@ pbcontrol :: WXGUI (Event ()) (Double,Event ())
 pbcontrol = wxVBox $ proc gameOver -> do
   rec _ <- wxtext id -< (ttext ("Speed: " ++ (show vel))) 
       v <- wxslider Vert 5 15 (sselection 10) -< id
-      let vel = v * 10
+      let vel = (fromIntegral v / 10)
       stopped <- wxBoxSF (hold False)
         -< (playAgain `tag` False) `merge` (gameOver `tag` True)
       playAgain <- wxbutton (btext "Play Again") -< benabled stopped
-  returnA -< (fromIntegral vel,playAgain)
+  returnA -< (vel,playAgain)
 
 -- The top-level GUI: puts it all together.
 paddleBall :: WXGUI () ()
