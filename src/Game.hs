@@ -20,7 +20,7 @@ initialGameState = GameState {
 -- | Run the game that still has moves ('gameAlive'), until ('switch')
 -- there are no more moves ('outOfMoves'), in which case the game is over
 -- and needs to be restarted ('restartGame')
-wholeGame :: () -> SF (Event(), GameInput) GameState
+wholeGame :: () -> SF GameInput GameState
 wholeGame () = switch
   (gameAlive () >>> (identity &&& failureCond))
   (restartGame)
@@ -39,12 +39,12 @@ isGameOver gameState =
 
 -- | Start the game using the initial game state (empty board with score 0)
 -- and placing two initial tiles randomly onto the board
-gameAlive :: () -> SF (Event(), GameInput) GameState
+gameAlive :: () -> SF GameInput GameState
 gameAlive _ = runGame (initialGameState)
 
 -- | When the game is lost we want to show the GameOver text for some time
 -- and then restart the game
-restartGame :: GameState -> SF (Event(), GameInput) GameState
+restartGame :: GameState -> SF GameInput GameState
 restartGame s = switch
   (gameOver s &&& after 5 ())
   (const $ wholeGame ())
@@ -56,10 +56,10 @@ gameOver s = arr $ const $ s { status = GameOver }
 
 -- | Run the game, keeping the internal state using dHold, updating the
 -- game state based on user's input (if any)
-runGame :: GameState -> SF  (Event(), GameInput) GameState
-runGame state = proc (s, input) -> do
+runGame :: GameState -> SF GameInput GameState
+runGame state = proc (input) -> do
   rec currentState <- dHold state -< gameUpdated
-      physicsUpdated <- physics (vel $ ball state)-< (s, currentState)
+      physicsUpdated <- physics (vel $ ball state)-< (currentState)
       gameUpdated <- arr update -< (physicsUpdated, input)
 
   returnA -< currentState
@@ -85,8 +85,8 @@ bounceVelocity (ballX, ballY) (vx, vy) radius (mouseX, mouseY) = (vx - 2*projX, 
     (projX, projY) = vecMult (drx, dry) ((vx * drx + vy * dry) / (drx^2 + dry^2))
     
 
-physics :: (Double, Double) -> SF (Event(), GameState) GameState
-physics initVel = proc (_, gameState) -> do
+physics :: (Double, Double) -> SF GameState GameState
+physics initVel = proc (gameState) -> do
     let (xVel, yVel) = vel $ ball gameState
     let mp = (\(x, y) -> (double2Int x, double2Int y)) (mpos gameState)
     xpos <- integral -< xVel
@@ -108,4 +108,4 @@ update (gameState, input) =
     case input of
       Event None -> Event gameState
       Event (Point (x, y)) -> Event gameState {mpos = (x, y)}
-      _ -> NoEvent
+      _ -> Event gameState

@@ -14,7 +14,6 @@ import qualified Graphics.Gloss.Interface.IO.Game as G
 -- | A usefule type synonym for Gloss event values, to avoid confusion
 -- between Gloss and Yampa.
 type InputEvent = G.Event
-data SampleEvent = In InputEvent | Time ()
 
 type Row = Int
 type Column = Int

@@ -20,8 +20,8 @@ main = do
       30
       (mainSF ())
 
-mainSF :: () -> SF (Event (), Event InputEvent) Picture
-mainSF g = second parseInput >>> wholeGame g >>> (arr drawGame)
+mainSF :: () -> SF (Event InputEvent) Picture
+mainSF g = parseInput >>> wholeGame g >>> (arr drawGame)
 
 parseInput :: SF (Event InputEvent) GameInput
 parseInput = arr $ \event ->
