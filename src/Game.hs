@@ -1,6 +1,6 @@
 {-# LANGUAGE Arrows #-}
 
-module Game (wholeGame) where
+module Game (wholeGame, capsule) where
 
 import FRP.Yampa
 
@@ -97,15 +97,31 @@ physics initVel = proc (gameState) -> do
     mouseIntersect <- edge -< intersectsMouse ballPos ballRadius mp
     let bounceEv = mapMerge (\_-> (negate xVel, yVel)) (\_-> (xVel, negate yVel)) (\_ _ -> (negate xVel, negate yVel)) xbounce ybounce
     let intersectEv = mouseIntersect `tag` (bounceVelocity ballPos (xVel, yVel) 12.5 mp)
+    let score' = score gameState + (if isEvent mouseIntersect then 1 else 0)    
     (vx', vy') <- hold initVel -< (lMerge bounceEv intersectEv)
+
     let updatedBall = Ball (xpos, ypos) (vx', vy')
 
-    returnA -< (gameState {ball = updatedBall})
+    returnA -< (gameState {ball = updatedBall, score = score'})
     
--- | Based on the external input received
 update :: (GameState, GameInput) -> Event GameState
 update (gameState, input) =
     case input of
       Event None -> Event gameState
       Event (Point (x, y)) -> Event gameState {mpos = (x, y)}
-      _ -> Event gameState
+      _ -> Event gameState -- even if there is no input event, we dont discard state
+
+
+updateCapsule :: (Event Int, Int) -> Event Int
+updateCapsule (inc, state) = 
+  case inc of
+    Event i -> Event (i + state)
+    _ -> Event state
+
+capsule:: SF (Event Int) Int
+capsule = proc(input) -> do
+  rec 
+    state <- dHold 0 -< updated
+    updated <- arr updateCapsule -< (input, state)
+    
+  returnA -< state

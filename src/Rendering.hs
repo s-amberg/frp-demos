@@ -1,4 +1,4 @@
-module Rendering (drawGame, gameWidth) where
+module Rendering (drawGame, gameWidth, drawCapsule) where
 
 import Graphics.Gloss
 import Types
@@ -61,7 +61,12 @@ drawGame gameState =
         , translate 0 (-wallWidth/2) (drawWall (wallWidth + wallHeight) wallHeight)
         , translate (-wallWidth/2) 0  (drawWall wallHeight (wallWidth - wallHeight))
         , translate (wallWidth/2) 0 (drawWall wallHeight (wallWidth - wallHeight))
-        , translate (-wallWidth/2 - wallHeight/2) 60 $ scale 0.1 0.1 $ color white $ text $ "X: " ++ show (round $ fst b)
-        , translate (-wallWidth/2 - wallHeight/2) 40 $ scale 0.1 0.1 $ color white $ text $ "Y: " ++ show (round $ snd b)
+        , translate (-wallWidth/2 - wallHeight/2 + 1) 80 $ scale 0.1 0.1 $ color white $ text $ "" ++ show (score gameState)
+        , translate (-wallWidth/2 - wallHeight/2 + 1) 60 $ scale 0.1 0.1 $ color white $ text $ "X: " ++ show (round $ fst b)
+        , translate (-wallWidth/2 - wallHeight/2 + 1) 40 $ scale 0.1 0.1 $ color white $ text $ "Y: " ++ show (round $ snd b)
         ] ++ gameOverPicture
   where gameOverPicture = [gameOverMessage | status gameState == GameOver]
+
+
+drawCapsule :: Int -> Picture
+drawCapsule v = pictures [color black $ scale 0.1 0.1 $ text $ "Velocity: " ++ show v]
