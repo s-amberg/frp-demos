@@ -3,3 +3,8 @@
 dist-newstyle/
 *~
 /elm-stuff/
+.vscode
+*~
+dist/
+dist*/
+wx*/

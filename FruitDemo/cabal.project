@@ -1,0 +1,2 @@
+packages: .
+with-compiler: /home/sambe/opt/ghc-7.2.2/bin/ghc
