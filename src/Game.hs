@@ -6,7 +6,7 @@ import FRP.Yampa
 
 import Types
 import Dimensions
-import GHC.Float (double2Float, double2Int)
+import GHC.Float (double2Float, double2Int, int2Double)
 import Dimensions (bottom)
 
 
@@ -17,10 +17,13 @@ initialGameState = GameState {
     score = 0,
     status = InProgress
 }
+
+
+type GameSF = (GameInput, Int)
 -- | Run the game that still has moves ('gameAlive'), until ('switch')
 -- there are no more moves ('outOfMoves'), in which case the game is over
 -- and needs to be restarted ('restartGame')
-wholeGame :: () -> SF GameInput GameState
+wholeGame :: () -> SF GameSF GameState
 wholeGame () = switch
   (gameAlive () >>> (identity &&& failureCond))
   (restartGame)
@@ -39,12 +42,12 @@ isGameOver gameState =
 
 -- | Start the game using the initial game state (empty board with score 0)
 -- and placing two initial tiles randomly onto the board
-gameAlive :: () -> SF GameInput GameState
+gameAlive :: () -> SF GameSF GameState
 gameAlive _ = runGame (initialGameState)
 
 -- | When the game is lost we want to show the GameOver text for some time
 -- and then restart the game
-restartGame :: GameState -> SF GameInput GameState
+restartGame :: GameState -> SF GameSF GameState
 restartGame s = switch
   (gameOver s &&& after 5 ())
   (const $ wholeGame ())
@@ -56,14 +59,13 @@ gameOver s = arr $ const $ s { status = GameOver }
 
 -- | Run the game, keeping the internal state using dHold, updating the
 -- game state based on user's input (if any)
-runGame :: GameState -> SF GameInput GameState
-runGame state = proc (input) -> do
+runGame :: GameState -> SF GameSF GameState
+runGame state = proc (input, v) -> do
   rec currentState <- dHold state -< gameUpdated
-      physicsUpdated <- physics (vel $ ball state)-< (currentState)
+      physicsUpdated <- physics (vel $ ball state)-< (currentState, v)
       gameUpdated <- arr update -< (physicsUpdated, input)
 
   returnA -< currentState
-
 
 intersectsMouse :: (Int, Int) -> Int -> (Int, Int) -> Bool
 intersectsMouse (ballPosX, ballPosY) radius (mousePosX, mousePosY) = distanceSquared <= radiusSquared
@@ -72,6 +74,16 @@ intersectsMouse (ballPosX, ballPosY) radius (mousePosX, mousePosY) = distanceSqu
     dy = fromIntegral (ballPosY - mousePosY)
     distanceSquared = dx * dx + dy * dy
     radiusSquared = radius * radius
+
+defaultSpeed = 15
+
+normalizeSpeed (x, y) vel = result 
+  where
+    magnitude = sqrt (x*x + y*y)
+    targetSpeed = defaultSpeed * vel
+    result = if magnitude == 0
+        then (targetSpeed, 0)
+        else (x * targetSpeed / magnitude, y * targetSpeed / magnitude)
 
 vecMult (x, y) n = (x * n, y * n)  
 
@@ -85,8 +97,8 @@ bounceVelocity (ballX, ballY) (vx, vy) radius (mouseX, mouseY) = (vx - 2*projX, 
     (projX, projY) = vecMult (drx, dry) ((vx * drx + vy * dry) / (drx^2 + dry^2))
     
 
-physics :: (Double, Double) -> SF GameState GameState
-physics initVel = proc (gameState) -> do
+physics :: (Double, Double) -> SF (GameState, Int) GameState
+physics initVel = proc (gameState, v) -> do
     let (xVel, yVel) = vel $ ball gameState
     let mp = (\(x, y) -> (double2Int x, double2Int y)) (mpos gameState)
     xpos <- integral -< xVel
@@ -98,9 +110,10 @@ physics initVel = proc (gameState) -> do
     let bounceEv = mapMerge (\_-> (negate xVel, yVel)) (\_-> (xVel, negate yVel)) (\_ _ -> (negate xVel, negate yVel)) xbounce ybounce
     let intersectEv = mouseIntersect `tag` (bounceVelocity ballPos (xVel, yVel) 12.5 mp)
     let score' = score gameState + (if isEvent mouseIntersect then 1 else 0)    
+    
     (vx', vy') <- hold initVel -< (lMerge bounceEv intersectEv)
 
-    let updatedBall = Ball (xpos, ypos) (vx', vy')
+    let updatedBall = Ball (xpos, ypos) (normalizeSpeed (vx', vy') (int2Double v))
 
     returnA -< (gameState {ball = updatedBall, score = score'})
     
