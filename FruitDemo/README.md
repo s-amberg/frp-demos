@@ -19,3 +19,8 @@ cabal --config-file="$HOME/.cabal/cabal-1.22.config" \
 ### build
 
 cabal --config-file="$HOME/.cabal/cabal-1.22.config"   build
+
+### run
+
+source setup.sh
+cabal --config-file="$HOME/.cabal/cabal-1.22.config"  run

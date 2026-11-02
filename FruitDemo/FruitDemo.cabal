@@ -26,8 +26,6 @@ source-repository head
 library
   exposed-modules:
       Lib
-      Paddle
-      PaddleColor
   other-modules:
       Paths_FruitDemo
   hs-source-dirs:

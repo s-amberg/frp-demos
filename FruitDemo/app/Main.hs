@@ -1,17 +1,12 @@
 module Main (main) where
 
 import Lib
-import Paddle
-import PaddleColor
 import Control.Exception
 
 main :: IO ()
--- main = PaddleColor.runScreen
-
 main = do
     x <- assertTrue
     if(x) then Lib.runScreen else error "assert failed"
--- main = Paddle.runPaddle
 
 
 assertTrue :: IO (Bool)
