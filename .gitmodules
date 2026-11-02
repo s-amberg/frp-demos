@@ -1,9 +1,0 @@
-[submodule "Elm/Mario/elm-mario"]
-	path = Elm/Mario/elm-mario
-	url = ./Elm/Mario/elm-mario/
-[submodule "fruit/FruitDemo"]
-	path = fruit/FruitDemo
-	url = ./fruit/FruitDemo/
-[submodule "yampa/YampaPong"]
-	path = yampa/YampaPong
-	url = ./yampa/YampaPong
