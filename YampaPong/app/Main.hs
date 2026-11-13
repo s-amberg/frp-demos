@@ -49,6 +49,7 @@ parseInputMain :: SF (Event InputEvent) GameInput
 parseInputMain = arr $ \event ->
   case event of
     Event (G.EventMotion (x, y)) -> event `tag` Point (float2Double x, float2Double y)
+    Event (G.EventKey (G.SpecialKey G.KeyEnter) G.Down _ _) -> event `tag` (1)
     _ -> event `tag` None
 
 parseInputCapsule :: SF (Event InputEvent) (Event Int)
@@ -59,3 +60,7 @@ parseInputCapsule = arr $ \event ->
     Event (G.EventKey (G.SpecialKey G.KeyUp) G.Down _ _) -> event `tag` (1)
     Event (G.EventKey (G.SpecialKey G.KeyDown) G.Down _ _) -> event `tag` (-1)
     _ -> event `tag` 0
+
+
+loadImage:: FilePath -> IO Picture
+loadImage filePath = loadBMP filepath

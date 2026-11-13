@@ -7,7 +7,6 @@ import FRP.Yampa
 import Types
 import Dimensions
 import GHC.Float (double2Float, double2Int, int2Double)
-import Dimensions (bottom)
 
 
 initialGameState :: GameState
@@ -32,7 +31,6 @@ wholeGame () = switch
 failureCond :: SF GameState (Event GameState)
 failureCond = proc s -> do
   lost <- edge -< isGameOver s
---   let snapshot = lost `tag` s
   returnA -< (lost `tag` s)
 
 isGameOver :: GameState -> Bool
@@ -118,12 +116,14 @@ physics initVel = proc (gameState, v) -> do
     returnA -< (gameState {ball = updatedBall, score = score'})
     
 update :: (GameState, GameInput) -> Event GameState
-update (gameState, input) =
-    case input of
-      Event None -> Event gameState
-      Event (Point (x, y)) -> Event gameState {mpos = (x, y)}
-      _ -> Event gameState -- even if there is no input event, we dont discard state
-
+update (gameState, NoEvent) = Event gameState -- even if there is no input event, we dont discard state
+update (gameState, Event input) =
+  case input of
+    (KeyPress Enter) -> Event gameState
+    (KeyPress Space) -> Event gameState
+    (MousePos (Point (x, y))) -> Event gameState {mpos = (x, y)}
+    (MousePos None) -> Event gameState
+        
 
 updateCapsule :: (Event Int, Int) -> Event Int
 updateCapsule (inc, state) = 

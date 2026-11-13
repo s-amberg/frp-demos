@@ -3,7 +3,9 @@ module Types ( InputEvent
              , Column
              , GameState(..)
              , GameStatus(..)
-             , GameInput(..)
+             , GameInput()
+             , GameInputType(..)
+             , KeyPress(..)
              , MousePos(..)
              , Ball(..)
              ) where
@@ -35,5 +37,8 @@ data GameState = GameState {  ball :: Ball
 
 -- type Point = (Float, Float) 
 data MousePos =  Point (Double, Double)  | None deriving (Show)
+data KeyPress = Enter | Space
 
-type GameInput = Event MousePos
+data GameInputType = MousePos MousePos | KeyPress KeyPress
+
+type GameInput = Event GameInputType
