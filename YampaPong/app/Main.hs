@@ -17,11 +17,11 @@ import qualified Graphics.Gloss.Interface.IO.Game as G
 
 main :: IO ()
 main = do
-    playYampa
+    playYampaIO
       (InWindow "Pong" (gameWidth, (gameWidth + 100)) (200, 200))
       white
       30
-      (mainSFCap ())
+      (mainSFCapIO ())
 
 -- mainSF :: () -> SF (Event InputEvent) Picture
 -- mainSF _ = proc (input) -> do
@@ -39,6 +39,22 @@ mainSFCap _ = proc (input) -> do
 gameSF :: () -> SF (Event InputEvent, Int) Picture
 gameSF g = first parseInputMain >>> wholeGame g >>> (arr drawGame)
 
+
+drawIO :: IO Picture -> Picture -> IO Picture
+drawIO picIO pic = picIO >>= \x -> return $ pictures [x, pic]
+
+-- main but with a long running IO operation. 
+-- Because SF is pure we cannot perform IO in it, so either main SF or rendering has to be IO
+mainSFCapIO :: () -> SF (Event InputEvent) (IO Picture)
+mainSFCapIO _ = proc (input) -> do
+  capsule <- encapsulateMainSF () -< input
+  let capsulePic = drawCapsule capsule
+  game <- gameSFIO () -< (input, capsule)
+  returnA -< drawIO game (translate 0 100 capsulePic)
+
+gameSFIO :: () -> SF (Event InputEvent, Int) (IO Picture)
+gameSFIO g = first parseInputMain >>> wholeGame g >>> (arr drawGameIO)
+
 encapsulateMainSF :: () -> SF (Event InputEvent) Int
 encapsulateMainSF g = parseInputCapsule >>> capsule
 
@@ -48,9 +64,9 @@ siblingMainSF g = parseInputCapsule >>> capsule >>> (arr drawCapsule)
 parseInputMain :: SF (Event InputEvent) GameInput
 parseInputMain = arr $ \event ->
   case event of
-    Event (G.EventMotion (x, y)) -> event `tag` Point (float2Double x, float2Double y)
-    Event (G.EventKey (G.SpecialKey G.KeyEnter) G.Down _ _) -> event `tag` (1)
-    _ -> event `tag` None
+    Event (G.EventMotion (x, y)) -> event `tag` MousePos (Point (float2Double x, float2Double y))
+    Event (G.EventKey (G.SpecialKey G.KeyEnter) G.Down _ _) -> event `tag` KeyPress Enter
+    _ -> event `tag`(MousePos None)
 
 parseInputCapsule :: SF (Event InputEvent) (Event Int)
 parseInputCapsule = arr $ \event ->
@@ -60,7 +76,3 @@ parseInputCapsule = arr $ \event ->
     Event (G.EventKey (G.SpecialKey G.KeyUp) G.Down _ _) -> event `tag` (1)
     Event (G.EventKey (G.SpecialKey G.KeyDown) G.Down _ _) -> event `tag` (-1)
     _ -> event `tag` 0
-
-
-loadImage:: FilePath -> IO Picture
-loadImage filePath = loadBMP filepath

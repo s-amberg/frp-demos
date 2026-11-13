@@ -8,6 +8,7 @@ module Types ( InputEvent
              , KeyPress(..)
              , MousePos(..)
              , Ball(..)
+             , Dir(..)
              ) where
 
 import FRP.Yampa (Event)
@@ -29,10 +30,13 @@ data Ball = Ball {
     vel :: (Double, Double)
 } deriving (Show)
 
+data Dir = Left|Right deriving(Show, Eq)
+
 data GameState = GameState {  ball :: Ball
                             , mpos :: (Double, Double)
                             , score :: Int
                             , status :: GameStatus
+                            , dir :: Dir
                             } deriving (Show)
 
 -- type Point = (Float, Float) 

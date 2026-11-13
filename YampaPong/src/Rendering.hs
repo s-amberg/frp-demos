@@ -1,4 +1,4 @@
-module Rendering (drawGame, gameWidth, drawCapsule) where
+module Rendering (drawGame, drawGameIO, gameWidth, drawCapsule) where
 
 import Graphics.Gloss
 import Types
@@ -6,6 +6,8 @@ import GHC.Float (double2Float, float2Int, int2Float)
 import Numeric 
 import Dimensions
 import Dimensions (wallWidth)
+
+import Control.Concurrent
 
 wallHeight :: Float
 wallHeight = 50
@@ -67,6 +69,43 @@ drawGame gameState =
         ] ++ gameOverPicture
   where gameOverPicture = [gameOverMessage | status gameState == GameOver]
 
+-- | Draw current board representation depending on the status of the game.
+-- All tiles will be drawn at all tiles and game over message is drawn onto
+-- the game board when game status is GameOver
+drawGameIO :: GameState -> IO Picture
+drawGameIO gameState = do
+  image <- loadImage gameState
+  return $ pictures $ 
+        [ drawBall b
+        , image
+        , translate 0 (wallWidth/2) (drawWall (wallWidth + wallHeight) wallHeight)
+        , translate 0 (-wallWidth/2) (drawWall (wallWidth + wallHeight) wallHeight)
+        , translate (-wallWidth/2) 0  (drawWall wallHeight (wallWidth - wallHeight))
+        , translate (wallWidth/2) 0 (drawWall wallHeight (wallWidth - wallHeight))
+        , translate (-wallWidth/2 - wallHeight/2 + 1) 80 $ scale 0.1 0.1 $ color white $ text $ "" ++ show (score gameState)
+        , translate (-wallWidth/2 - wallHeight/2 + 1) 60 $ scale 0.1 0.1 $ color white $ text $ "X: " ++ show (round $ fst b)
+        , translate (-wallWidth/2 - wallHeight/2 + 1) 40 $ scale 0.1 0.1 $ color white $ text $ "Y: " ++ show (round $ snd b)
+        , translate (-wallWidth/2 - wallHeight/2 + 1) 30 $ scale 0.1 0.1 $ color white $ text $ "dir: " ++ show (dir gameState)
+        ] ++ gameOverPicture
+  where 
+    b = pos $ ball gameState
+    gameOverPicture = [gameOverMessage | status gameState == GameOver]
+
+
 
 drawCapsule :: Int -> Picture
 drawCapsule v = pictures [color black $ scale 0.1 0.1 $ text $ "Velocity: " ++ show v]
+
+
+
+
+loadImage:: GameState -> IO Picture
+loadImage gameState = do
+  
+  if (dir $ gameState) == Types.Right then threadDelay (1 * 10^5) else return()
+  loadBMP (imagePath $ dir $ gameState)
+  where
+    base = "resources/"
+    dirStr Types.Left = "left"
+    dirStr Types.Right = "right"
+    imagePath d = base ++ (dirStr d) ++ ".bmp"

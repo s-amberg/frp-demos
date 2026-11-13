@@ -14,7 +14,8 @@ initialGameState = GameState {
     ball = Ball (0, 0) (-35, -35),
     mpos = (0, 0),
     score = 0,
-    status = InProgress
+    status = InProgress,
+    dir = Types.Left
 }
 
 
@@ -119,10 +120,13 @@ update :: (GameState, GameInput) -> Event GameState
 update (gameState, NoEvent) = Event gameState -- even if there is no input event, we dont discard state
 update (gameState, Event input) =
   case input of
-    (KeyPress Enter) -> Event gameState
-    (KeyPress Space) -> Event gameState
+    (KeyPress Enter) -> Event gameState {dir = flipDir (dir $ gameState)}
+    (KeyPress Space) -> Event gameState {dir = flipDir (dir $ gameState)}
     (MousePos (Point (x, y))) -> Event gameState {mpos = (x, y)}
     (MousePos None) -> Event gameState
+
+flipDir Types.Left = Types.Right
+flipDir Types.Right = Types.Left
         
 
 updateCapsule :: (Event Int, Int) -> Event Int
