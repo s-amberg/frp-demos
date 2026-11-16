@@ -8,7 +8,6 @@ import Types
 import Dimensions
 import GHC.Float (double2Float, double2Int, int2Double)
 
-
 initialGameState :: GameState
 initialGameState = GameState {
     ball = Ball (0, 0) (-35, -35),
@@ -20,16 +19,17 @@ initialGameState = GameState {
 
 
 type GameSF = (GameInput, Int)
+type GameOutput = GameState
+
 -- | Run the game that still has moves ('gameAlive'), until ('switch')
 -- there are no more moves ('outOfMoves'), in which case the game is over
 -- and needs to be restarted ('restartGame')
-wholeGame :: () -> SF GameSF GameState
+wholeGame :: () -> SF GameSF GameOutput
 wholeGame () = switch
-  (gameAlive () >>> (identity &&& failureCond))
+  (runGame (initialGameState) >>> (identity &&& failureCond))
   (restartGame)
 
--- | Detect when there are no more possible moves on the given board
-failureCond :: SF GameState (Event GameState)
+failureCond :: SF GameOutput (Event GameState)
 failureCond = proc s -> do
   lost <- edge -< isGameOver s
   returnA -< (lost `tag` s)
@@ -39,26 +39,17 @@ isGameOver gameState =
     let (x, y) = pos $ ball gameState
     in y < bottom - 30
 
--- | Start the game using the initial game state (empty board with score 0)
--- and placing two initial tiles randomly onto the board
-gameAlive :: () -> SF GameSF GameState
-gameAlive _ = runGame (initialGameState)
-
--- | When the game is lost we want to show the GameOver text for some time
--- and then restart the game
-restartGame :: GameState -> SF GameSF GameState
+-- | When the game is lost we want to show the GameOver text for some time and then restart the game
+restartGame :: GameState -> SF GameSF GameOutput
 restartGame s = switch
   (gameOver s &&& after 5 ())
   (const $ wholeGame ())
 
--- | When we have lost the game we want to keep the board in a state that
--- the user reached and show some GameOver message over it
 gameOver :: GameState -> SF a GameState
 gameOver s = arr $ const $ s { status = GameOver }
 
--- | Run the game, keeping the internal state using dHold, updating the
--- game state based on user's input (if any)
-runGame :: GameState -> SF GameSF GameState
+-- | Run the game, keeping the internal state using dHold, updating the game state based on user's input (if any)
+runGame :: GameState -> SF GameSF GameOutput
 runGame state = proc (input, v) -> do
   rec currentState <- dHold state -< gameUpdated
       physicsUpdated <- physics (vel $ ball state)-< (currentState, v)
@@ -121,13 +112,28 @@ update (gameState, NoEvent) = Event gameState -- even if there is no input event
 update (gameState, Event input) =
   case input of
     (KeyPress Enter) -> Event gameState {dir = flipDir (dir $ gameState)}
-    (KeyPress Space) -> Event gameState {dir = flipDir (dir $ gameState)}
+    (KeyPress Space) -> Event $ longRunning gameState
     (MousePos (Point (x, y))) -> Event gameState {mpos = (x, y)}
     (MousePos None) -> Event gameState
-
+    
+flipDir :: Dir -> Dir
 flipDir Types.Left = Types.Right
 flipDir Types.Right = Types.Left
-        
+
+primesTo :: (Ord a, Num a, Enum a) => a -> [a]
+primesTo m = eratos [2..m]               -- bounded primes, up to m
+    where
+      eratos []     = []
+      eratos (p:xs) = p : eratos (xs `minus` [p, p+p..])
+      minus (x:xs) (y:ys) = case (compare x y) of 
+            LT -> x : minus  xs  (y:ys)
+            EQ ->     minus  xs     ys 
+            GT ->     minus (x:xs)  ys
+      minus  xs     _     = xs
+
+longRunning :: GameState -> GameState
+longRunning s = s {score = length primes} 
+  where primes = primesTo $ (fst $ vel $ ball s)^3
 
 updateCapsule :: (Event Int, Int) -> Event Int
 updateCapsule (inc, state) = 

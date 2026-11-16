@@ -74,7 +74,7 @@ drawGame gameState =
 -- the game board when game status is GameOver
 drawGameIO :: GameState -> IO Picture
 drawGameIO gameState = do
-  image <- loadImage gameState
+  image <- loadImageIO gameState
   return $ pictures $ 
         [ drawBall b
         , image
@@ -85,7 +85,7 @@ drawGameIO gameState = do
         , translate (-wallWidth/2 - wallHeight/2 + 1) 80 $ scale 0.1 0.1 $ color white $ text $ "" ++ show (score gameState)
         , translate (-wallWidth/2 - wallHeight/2 + 1) 60 $ scale 0.1 0.1 $ color white $ text $ "X: " ++ show (round $ fst b)
         , translate (-wallWidth/2 - wallHeight/2 + 1) 40 $ scale 0.1 0.1 $ color white $ text $ "Y: " ++ show (round $ snd b)
-        , translate (-wallWidth/2 - wallHeight/2 + 1) 30 $ scale 0.1 0.1 $ color white $ text $ "dir: " ++ show (dir gameState)
+        , translate (-wallWidth/2 - wallHeight/2 + 1) 20 $ scale 0.1 0.1 $ color white $ text $ "velx: " ++ show (round $ fst $ vel $ ball gameState)
         ] ++ gameOverPicture
   where 
     b = pos $ ball gameState
@@ -97,10 +97,18 @@ drawCapsule :: Int -> Picture
 drawCapsule v = pictures [color black $ scale 0.1 0.1 $ text $ "Velocity: " ++ show v]
 
 
-
-
 loadImage:: GameState -> IO Picture
 loadImage gameState = do
+  
+  loadBMP (imagePath $ dir $ gameState)
+  where
+    base = "resources/"
+    dirStr Types.Left = "left"
+    dirStr Types.Right = "right"
+    imagePath d = base ++ (dirStr d) ++ ".bmp"
+
+loadImageIO:: GameState -> IO Picture
+loadImageIO gameState = do
   
   if (dir $ gameState) == Types.Right then threadDelay (1 * 10^5) else return()
   loadBMP (imagePath $ dir $ gameState)

@@ -66,6 +66,7 @@ parseInputMain = arr $ \event ->
   case event of
     Event (G.EventMotion (x, y)) -> event `tag` MousePos (Point (float2Double x, float2Double y))
     Event (G.EventKey (G.SpecialKey G.KeyEnter) G.Down _ _) -> event `tag` KeyPress Enter
+    Event (G.EventKey (G.SpecialKey G.KeySpace) G.Down _ _) -> event `tag` KeyPress Space
     _ -> event `tag`(MousePos None)
 
 parseInputCapsule :: SF (Event InputEvent) (Event Int)

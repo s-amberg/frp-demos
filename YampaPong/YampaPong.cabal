@@ -27,6 +27,7 @@ library
   exposed-modules:
       Dimensions
       Game
+      GameIO
       GlossInterface
       Rendering
       Types

@@ -7,7 +7,6 @@ import Graphics.Gloss.Interface.IO.Game (playIO)
 import FRP.Yampa (Event(..), SF, reactInit, react, ReactHandle)
 
 import Types (InputEvent)
-import Text.Printf (printf)
 
 -- | Play the game in a window, updating when the value of the provided 
 playYampa :: Display -- ^ The display method
