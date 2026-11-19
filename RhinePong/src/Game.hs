@@ -15,9 +15,6 @@ import FRP.Rhine
       unfold,
       arrMCl,
       timeless,
-      lastS,
-      (>->),
-      tagS,
       waitClock,
       (-->),
       (>--),
@@ -39,7 +36,7 @@ import Rendering (drawModel)
 import Types
 import GHC.Float (float2Double)
 import Data.Maybe (isJust)
-import Control.Monad (guard)
+import Control.Monad (guard, when)
 
 initialGameState :: GameState
 initialGameState = GameState
@@ -98,7 +95,6 @@ physics initVel = proc (gameState, v) -> do
     let mp = mpos gameState
     xpos <- integral -< xVel
     ypos <- integral -< yVel
-    -- let ballPos = (round (xpos - 0.5), round (ypos -0.5))
     xbounce <- rhineEdge -< ((xpos > rightMax) || (xpos < leftMax))
     ybounce <- rhineEdge -< ((ypos < bottom) || (ypos > top))
     mouseIntersect <- rhineEdge -< intersectsMouse (round xpos, round ypos) ballRadius mp
@@ -116,7 +112,11 @@ physics initVel = proc (gameState, v) -> do
           Nothing -> intersectEv
         score' = score gameState + (if mouseIntersect /= Nothing then 1 else 0)
 
-    (vx', vy') <- lastS initVel -< velocityEvent
+    -- arrMCl (\event -> liftIO $ when (isJust event) (putStrLn "intersect")) -< mouseIntersect
+    -- arrMCl (\event -> liftIO $ when (isJust event) (putStrLn $ "velocityEvent" ++ (show event))) -< velocityEvent
+    -- arrMCl (\event -> liftIO $ when (isJust event) (putStrLn $ "intersectEv" ++ (show event))) -< intersectEv
+
+    (vx', vy') <- accumulateWith (\c l -> maybe l id c) (0, 0) -< velocityEvent
 
     let updatedBall = Ball (xpos, ypos) (normalizeVelocity (vx', vy') v)
 
@@ -132,7 +132,7 @@ update (state, event) =
 
 
 isGameOver :: GameState -> Bool
-isGameOver state = y < bottom - 30 || y > top + 30 || x > rightMax || x < leftMax
+isGameOver state = y < bottom - 30 || y > top + 30 || x > rightMax + 30 || x < leftMax -30
     where (x, y) = pos $ ball state
 
 -- | When the game is lost we want to show the GameOver text for some time and then restart the game
