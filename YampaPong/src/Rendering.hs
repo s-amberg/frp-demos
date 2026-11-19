@@ -98,9 +98,7 @@ drawCapsule v = pictures [color black $ scale 0.1 0.1 $ text $ "Velocity: " ++ s
 
 
 loadImage:: GameState -> IO Picture
-loadImage gameState = do
-  
-  loadBMP (imagePath $ dir $ gameState)
+loadImage gameState = loadBMP (imagePath $ dir $ gameState)
   where
     base = "resources/"
     dirStr Types.Left = "left"

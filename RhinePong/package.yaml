@@ -1,0 +1,44 @@
+name: RhinePong
+version: 0.1.0.0
+github: "githubuser/RhinePong"
+license: BSD-3-Clause
+author: Author name here
+maintainer: example@example.com
+copyright: "2026"
+extra-source-files:
+- README.md
+- resources/*
+
+description: A Pong demo rewritten from Yampa to Rhine with the Rhine-Gloss backend.
+
+dependencies:
+- base >= 4.7 && < 5
+- gloss
+- rhine
+- rhine-gloss
+- time
+
+ghc-options:
+- -Wall
+- -Wcompat
+- -Widentities
+- -Wincomplete-record-updates
+- -Wincomplete-uni-patterns
+- -Wmissing-export-lists
+- -Wmissing-home-modules
+- -Wpartial-fields
+- -Wredundant-constraints
+
+library:
+  source-dirs: src
+
+executables:
+  RhinePong-exe:
+    main: Main.hs
+    source-dirs: app
+    ghc-options:
+    - -threaded
+    - -rtsopts
+    - -with-rtsopts=-N
+    dependencies:
+    - RhinePong

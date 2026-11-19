@@ -67,13 +67,15 @@ intersectsMouse (ballPosX, ballPosY) radius (mousePosX, mousePosY) = distanceSqu
 
 defaultSpeed = 15
 
-normalizeSpeed (x, y) vel = result 
+normalizeSpeed (x, y) vel 
+  | magnitude == 0 = (target, 0)
+  | otherwise = (x * target / magnitude, y * target / magnitude) 
   where
     magnitude = sqrt (x*x + y*y)
-    targetSpeed = defaultSpeed * vel
+    target = defaultSpeed * vel
     result = if magnitude == 0
-        then (targetSpeed, 0)
-        else (x * targetSpeed / magnitude, y * targetSpeed / magnitude)
+        then (target, 0)
+        else (x * target / magnitude, y * target / magnitude)
 
 vecMult (x, y) n = (x * n, y * n)  
 
