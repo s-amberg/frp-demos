@@ -1,42 +1,26 @@
 {-# LANGUAGE Arrows #-}
 {-# LANGUAGE TypeOperators #-}
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE RecordWildCards #-}
 
 module Game
   ( initialGameState
   , GameModel(..)
   , rhine
   ) where
-
+    
+import Data.Sequence hiding (update)
+import FRP.Rhine.ResamplingBuffer
+import FRP.Rhine.ResamplingBuffer.Timeless
 import FRP.Rhine.Gloss
-import FRP.Rhine
-    ( Arrow(arr),
-      (>>>),
-      unfold,
-      arrMCl,
-      timeless,
-      waitClock,
-      (-->),
-      (>--),
-      (@@),
-      fifoBounded,
-      keepLast,
-      Result(Result),
-      BehaviourF,
-      ClSF,
-      Millisecond,
-      SelectClock(..),
-      SequentialClock,
-      Rhine,
-      UTCTime )
 import qualified Graphics.Gloss.Interface.IO.Game as G
 
+import Prelude hiding (length, take)
 import Dimensions (top, bottom, rightMax, leftMax, ballRadius)
 import Rendering (drawModel)
 import Types
 import GHC.Float (float2Double)
-import Data.Maybe (isJust)
-import Control.Monad (guard, when)
+import Control.Monad (guard)
 
 initialGameState :: GameState
 initialGameState = GameState
@@ -112,9 +96,6 @@ physics initVel = proc (gameState, v) -> do
           Nothing -> intersectEv
         score' = score gameState + (if mouseIntersect /= Nothing then 1 else 0)
 
-    -- arrMCl (\event -> liftIO $ when (isJust event) (putStrLn "intersect")) -< mouseIntersect
-    -- arrMCl (\event -> liftIO $ when (isJust event) (putStrLn $ "velocityEvent" ++ (show event))) -< velocityEvent
-    -- arrMCl (\event -> liftIO $ when (isJust event) (putStrLn $ "intersectEv" ++ (show event))) -< intersectEv
 
     (vx', vy') <- accumulateWith (\c l -> maybe l id c) (0, 0) -< velocityEvent
 
@@ -214,6 +195,25 @@ type App = GlossConcT IO
 type AppMonad = ExceptT () (GlossConcT IO)
 
 
+type InputBuffer m = ResamplingBuffer m UserClock GameClock GameInput (Maybe GameInput)
+inputBuffer :: Monad m => Int -> InputBuffer m 
+-- inputBuffer a = fifoBounded a
+
+inputBuffer threshold = timelessResamplingBuffer (AsyncMealy {..}) empty
+  where
+    amPut as a = return $ take threshold $ foldMouseInputs a as
+    amGet as = case viewr as of
+      EmptyR -> return $ Result empty Nothing
+      as' :> a -> return $ Result  as' (Just a)
+
+    foldMouseInputs :: GameInput -> Seq GameInput -> Seq GameInput
+    foldMouseInputs (MousePos a) bs = case viewl bs of 
+      EmptyL -> singleton (MousePos a)
+      b :< bs' -> case b of
+        (MousePos (b_)) ->  foldMouseInputs (MousePos (b_)) bs'
+        (b_) -> MousePos a <| b_ <| bs'
+    foldMouseInputs a bs = a <| bs
+
 gameClSF :: GameState -> ClSF App GameClock (Maybe GameInput) GameModel
 gameClSF init = proc (event) -> do
   vel_ <- capsule -< event
@@ -225,6 +225,6 @@ rhine =
   user @@ userClock
     -- The choice of resampling buffer here has a big influence on the game play.
     -- A FIFO buffer will make sure that no user input is lost, but it also means that only one turn is performed per step.
-    >-- fifoBounded 1000 --> (gameClSF initialGameState >-> (arr drawModel) @@ gameClock) >-- keepLast mempty
+    >-- inputBuffer 1000 --> (gameClSF initialGameState >-> (arr drawModel) @@ gameClock) >-- keepLast mempty
     --> visualize @@ visualizationClock
 

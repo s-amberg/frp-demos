@@ -17,6 +17,7 @@ dependencies:
 - rhine
 - rhine-gloss
 - time
+- containers
 
 ghc-options:
 - -Wall
