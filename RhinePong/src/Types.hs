@@ -46,7 +46,7 @@ data GameModel = GameModel
 data MousePos = Point (Double, Double) | None
   deriving (Eq, Show)
 
-data KeyPress = Enter | Space | Up | Down
+data KeyPress = Enter | Space | Restart | Up | Down
   deriving (Eq, Show)
 
 data GameInput = MousePos MousePos | KeyPress KeyPress

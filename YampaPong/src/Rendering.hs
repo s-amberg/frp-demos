@@ -42,8 +42,11 @@ rect w h = polygon $ rectanglePath w h
 
 drawWall w h = color wallColor $ rect w h
 
-drawBall :: (Double, Double) -> Picture
-drawBall (x, y) = translate (double2Float x) (double2Float y)(pictures [color ballColor $ circleSolid (int2Float ballRadius)])
+ballPic :: Picture
+ballPic = (pictures [color ballColor $ circleSolid (int2Float ballRadius)])
+
+drawBall :: (Double, Double) -> Picture -> Picture
+drawBall (x, y) ball = translate (double2Float x) (double2Float y) ball
 
 gameOverMessage :: Picture
 gameOverMessage = pictures [ translate 0 0  $ color translucentWhite $ rectangleSolid (int2Float gameWidth+100) (int2Float gameWidth+100)
@@ -58,7 +61,7 @@ drawGame :: GameState -> Picture
 drawGame gameState =
     let b = pos $ ball gameState
     in pictures $ 
-        [ drawBall b
+        [ drawBall b ballPic
         , translate 0 (wallWidth/2) (drawWall (wallWidth + wallHeight) wallHeight)
         , translate 0 (-wallWidth/2) (drawWall (wallWidth + wallHeight) wallHeight)
         , translate (-wallWidth/2) 0  (drawWall wallHeight (wallWidth - wallHeight))
@@ -69,15 +72,12 @@ drawGame gameState =
         ] ++ gameOverPicture
   where gameOverPicture = [gameOverMessage | status gameState == GameOver]
 
--- | Draw current board representation depending on the status of the game.
--- All tiles will be drawn at all tiles and game over message is drawn onto
--- the game board when game status is GameOver
+-- draw game with loading an image from IO
 drawGameIO :: GameState -> IO Picture
 drawGameIO gameState = do
   image <- loadImageIO gameState
   return $ pictures $ 
-        [ drawBall b
-        , image
+        [ drawBall b image
         , translate 0 (wallWidth/2) (drawWall (wallWidth + wallHeight) wallHeight)
         , translate 0 (-wallWidth/2) (drawWall (wallWidth + wallHeight) wallHeight)
         , translate (-wallWidth/2) 0  (drawWall wallHeight (wallWidth - wallHeight))

@@ -35,9 +35,8 @@ failureCond = proc s -> do
   returnA -< (lost `tag` s)
 
 isGameOver :: GameState -> Bool
-isGameOver gameState =
-    let (x, y) = pos $ ball gameState
-    in y < bottom - 30
+isGameOver state = y < bottom - 30 || y > top + 30 || x > rightMax + 30 || x < leftMax -30
+    where (x, y) = pos $ ball state
 
 -- | When the game is lost we want to show the GameOver text for some time and then restart the game
 restartGame :: GameState -> SF GameSF GameOutput

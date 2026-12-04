@@ -68,36 +68,34 @@ normalizeVelocity (x, y) speedLevel
     intToDouble n = fromIntegral (max 1 n)
 
 
--- | Rising edge: emit 'Just ()' only when a 'Bool' changes from False to True.
-rhineEdge :: Monad m => ClSF m cl Bool (Maybe ())
-rhineEdge = timeless $ unfold False $ \current previous ->
-  Result current (if current && not previous then Just () else Nothing)
+-- Rising edge: emit 'Just()' only when a 'Bool' changes from False to True.
+edge :: Monad m => ClSF m cl Bool (Maybe ())
+edge = timeless $ unfold False $ \current previous ->
+  Result current (if current && not previous then Just() else Nothing)
 
-physics :: (Double, Double) -> ClSF AppMonad GameClock (GameState, Int) GameState
+physics :: Monad m => (Double, Double) -> ClSF m GameClock (GameState, Int) GameState
 physics initVel = proc (gameState, v) -> do
     let (xVel, yVel) = vel $ ball gameState
     let mp = mpos gameState
     xpos <- integral -< xVel
     ypos <- integral -< yVel
-    xbounce <- rhineEdge -< ((xpos > rightMax) || (xpos < leftMax))
-    ybounce <- rhineEdge -< ((ypos < bottom) || (ypos > top))
-    mouseIntersect <- rhineEdge -< intersectsMouse (round xpos, round ypos) ballRadius mp
+    xbounce <- edge -< ((xpos > rightMax) || (xpos < leftMax))
+    ybounce <- edge -< ((ypos < bottom) || (ypos > top))
+    mouseIntersect <- edge -< intersectsMouse (round xpos, round ypos) ballRadius mp
 
-    let bounceEv = case (xbounce, ybounce) of
+    let intersectEv = fmap (\_ -> bounceVelocity (xpos, ypos) (xVel, yVel) 12.5 mp) mouseIntersect
+        bounceEv = case (xbounce, ybounce) of
           (Just (), Just ()) -> Just (negate xVel, negate yVel)
           (Just (), Nothing) -> Just (negate xVel, yVel)
           (Nothing, Just ()) -> Just (xVel, negate yVel)
           (Nothing, Nothing) -> Nothing
-        intersectEv = case mouseIntersect of
-          Just () -> Just (bounceVelocity (xpos, ypos) (xVel, yVel) 12.5 mp)
-          Nothing -> Nothing
         velocityEvent = case bounceEv of
           Just velocity -> Just velocity
           Nothing -> intersectEv
         score' = score gameState + (if mouseIntersect /= Nothing then 1 else 0)
 
 
-    (vx', vy') <- accumulateWith (\c l -> maybe l id c) (0, 0) -< velocityEvent
+    (vx', vy') <- accumulateWith (\c l -> maybe l id c) (initVel) -< velocityEvent
 
     let updatedBall = Ball (xpos, ypos) (normalizeVelocity (vx', vy') v)
 
@@ -120,7 +118,12 @@ isGameOver state = y < bottom - 30 || y > top + 30 || x > rightMax + 30 || x < l
 restartGame :: GameState -> ClSFExcept GameClock (Maybe GameInput, Int) GameState App void
 restartGame initial = do
   _ <- try $ runGame initial
+  _ <- try $ restartPressed initial
   restartGame initial
+    where 
+      restartPressed initial = proc (event, _) -> do
+        throwOn () -< event == Just (KeyPress Types.Restart)
+        returnA -< initial {status = GameOver}
 
 runGame :: GameState -> ClSF AppMonad GameClock (Maybe GameInput, Int) GameState
 runGame initial =  feedback initial $ (aggregator initial)
@@ -129,7 +132,7 @@ runGame initial =  feedback initial $ (aggregator initial)
     aggregator initial = proc ((input, v), currentState) -> do
       physicsUpdated <- (physics (vel $ ball initial)) -< (currentState, v)
       gameUpdated <- arr update -< (physicsUpdated, input)
-      throwMaybe -< guard $ isGameOver gameUpdated
+      throwMaybe -< guard $ isGameOver gameUpdated -- control termination of signal function from within
       returnA -< (gameUpdated, gameUpdated)
 
 updateCapsule :: (Maybe GameInput, Int) -> Int
@@ -164,6 +167,8 @@ userClock =
           (G.EventMotion (x, y)) -> Just (MousePos (Point (float2Double x, float2Double y)))
           (G.EventKey (G.SpecialKey G.KeyEnter) G.Down _ _) -> Just $ KeyPress Enter
           (G.EventKey (G.SpecialKey G.KeySpace) G.Down _ _) -> Just $ KeyPress Space
+          (G.EventKey (G.Char 'r') G.Down _ _) -> Just $ KeyPress Restart
+          (G.EventKey (G.Char 'R') G.Down _ _) -> Just $ KeyPress Restart
           (G.EventKey (G.SpecialKey G.KeyPadAdd) G.Down _ _) -> Just $ KeyPress Types.Up
           (G.EventKey (G.SpecialKey G.KeyPadSubtract) G.Down _ _) -> Just $ KeyPress Types.Down
           (G.EventKey (G.SpecialKey G.KeyUp) G.Down _ _) -> Just $ KeyPress Types.Up
@@ -175,15 +180,14 @@ userClock =
 user :: ClSF GlossConc UserClock () GameInput
 user = tagS -- This simply returns the value of the current event
 
-type GameClock = GlossConcTClock IO (Millisecond 50)
+type GameClock = GlossConcTClock IO (Millisecond 100)
 gameClock :: GameClock
 gameClock = glossConcTClock waitClock
 
 -- * Visualization
-
 -- | Scale and paint a gloss picture
-visualize :: BehaviourF GlossConc UTCTime Picture ()
-visualize = arrMCl $ paintAllIO
+visualize :: BehaviourF GlossConc UTCTime (IO Picture) ()
+visualize = arrMCl $ \picture -> liftIO picture >>= paintAllIO
 
 -- | Draw at 30 FPS
 type VisualizationClock = GlossClockUTC IO GlossSimClockIO
@@ -199,6 +203,7 @@ type InputBuffer m = ResamplingBuffer m UserClock GameClock GameInput (Maybe Gam
 inputBuffer :: Monad m => Int -> InputBuffer m 
 -- inputBuffer a = fifoBounded a
 
+-- a specialized FIFO bounded buffer that discards consecutive mouseEvents, only keeping the most recent
 inputBuffer threshold = timelessResamplingBuffer (AsyncMealy {..}) empty
   where
     amPut as a = return $ take threshold $ foldMouseInputs a as
@@ -224,7 +229,7 @@ rhine :: Rhine GlossConc (UserClock `SequentialClock` (GameClock `SequentialCloc
 rhine =
   user @@ userClock
     -- The choice of resampling buffer here has a big influence on the game play.
-    -- A FIFO buffer will make sure that no user input is lost, but it also means that only one turn is performed per step.
-    >-- inputBuffer 1000 --> (gameClSF initialGameState >-> (arr drawModel) @@ gameClock) >-- keepLast mempty
-    --> visualize @@ visualizationClock
+    -- A FIFO buffer will make sure that no user input is lost, but it also means that only one turn is performed per simulation step.
+    >-- inputBuffer 1000 --> gameClSF initialGameState >-> (arr drawModel) @@ gameClock
+    >-- keepLast mempty --> visualize @@ visualizationClock
 
