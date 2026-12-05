@@ -16,6 +16,7 @@ dependencies:
 - gloss
 - rhine
 - rhine-gloss
+- async
 - time
 - containers
 

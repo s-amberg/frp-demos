@@ -18,7 +18,7 @@ type InputEvent = G.Event
 type Row = Int
 type Column = Int
 
-data GameStatus = InProgress | GameOver
+data GameStatus = InProgress | GameOver 
   deriving (Eq, Show)
 
 data Ball = Ball
@@ -26,7 +26,7 @@ data Ball = Ball
   , vel :: (Double, Double)
   } deriving (Show)
 
-data Dir = Left | Right
+data Dir = Left | Right 
   deriving (Eq, Show)
 
 data GameState = GameState
@@ -39,7 +39,6 @@ data GameState = GameState
 
 data GameModel = GameModel
   { state :: GameState
-  , gameOverElapsed :: Double
   , velScale :: Int
   }
 

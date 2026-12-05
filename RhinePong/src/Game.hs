@@ -7,20 +7,23 @@ module Game
   ( initialGameState
   , GameModel(..)
   , rhine
+  , longRunningIO
   ) where
     
-import Data.Sequence hiding (update)
+import Data.Sequence hiding (update, length)
 import FRP.Rhine.ResamplingBuffer
 import FRP.Rhine.ResamplingBuffer.Timeless
 import FRP.Rhine.Gloss
 import qualified Graphics.Gloss.Interface.IO.Game as G
 
-import Prelude hiding (length, take)
+import Prelude hiding (take)
 import Dimensions (top, bottom, rightMax, leftMax, ballRadius)
 import Rendering (drawModel)
 import Types
 import GHC.Float (float2Double)
-import Control.Monad (guard)
+import Control.Monad (guard, void)
+import Control.Exception (evaluate)
+import Control.Concurrent.Async (async)
 
 initialGameState :: GameState
 initialGameState = GameState
@@ -30,9 +33,6 @@ initialGameState = GameState
   , status = InProgress
   , dir = Types.Left
   }
-
-initialModel :: GameModel
-initialModel = GameModel initialGameState 0 0
 
 intersectsMouse :: (Int, Int) -> Int -> (Double, Double) -> Bool
 intersectsMouse (ballPosX, ballPosY) radius (mousePosX, mousePosY) =
@@ -106,9 +106,8 @@ update (state, event) =
   case event of
     (Just (MousePos (Point (x, y)))) -> state {mpos = (x, y)}
     (Just (KeyPress Types.Enter)) -> state {dir = flipDir (dir state)}
-    (Just (KeyPress Types.Space)) -> state {dir = flipDir (dir state)}
+    (Just (KeyPress Space)) -> longRunning state
     _ -> state
-
 
 isGameOver :: GameState -> Bool
 isGameOver state = y < bottom - 30 || y > top + 30 || x > rightMax + 30 || x < leftMax -30
@@ -131,7 +130,7 @@ runGame initial =  feedback initial $ (aggregator initial)
     aggregator :: GameState -> ClSF AppMonad GameClock ((Maybe GameInput, Int), GameState) (GameState, GameState)
     aggregator initial = proc ((input, v), currentState) -> do
       physicsUpdated <- (physics (vel $ ball initial)) -< (currentState, v)
-      gameUpdated <- arr update -< (physicsUpdated, input)
+      gameUpdated <- arrMCl $ liftIO . updateIO -< (physicsUpdated, input)
       throwMaybe -< guard $ isGameOver gameUpdated -- control termination of signal function from within
       returnA -< (gameUpdated, gameUpdated)
 
@@ -152,6 +151,33 @@ capsule = feedback 0 $ aggregator
 flipDir :: Dir -> Dir
 flipDir Types.Left = Types.Right
 flipDir Types.Right = Types.Left
+
+updateIO :: (GameState, Maybe GameInput) -> IO GameState
+updateIO (state, event) =
+  case event of
+    (Just (MousePos (Point (x, y)))) -> return state {mpos = (x, y)}
+    (Just (KeyPress Types.Enter)) -> return state {dir = flipDir (dir state)}
+    (Just (KeyPress Space)) -> longRunningIO state >> return state
+    _ -> return state
+
+
+longRunning :: GameState -> GameState
+longRunning s = s {score = length primes} 
+  where primes = primesTo $ (fst $ vel $ ball s)^3
+
+longRunningIO :: GameState -> IO ()
+longRunningIO = void . async. print . score . longRunning
+
+primesTo :: (Ord a, Num a, Enum a) => a -> [a]
+primesTo m = eratos [2..m]               -- bounded primes, up to m
+    where
+      eratos []     = []
+      eratos (p:xs) = p : eratos (xs `minus` [p, p+p..])
+      minus (x:xs) (y:ys) = case (compare x y) of 
+            LT -> x : minus  xs  (y:ys)
+            EQ ->     minus  xs     ys 
+            GT ->     minus (x:xs)  ys
+      minus  xs     _     = xs
 
 -- * User input
 -- | Select only those input events that correspond to turns of the snake
@@ -223,7 +249,7 @@ gameClSF :: GameState -> ClSF App GameClock (Maybe GameInput) GameModel
 gameClSF init = proc (event) -> do
   vel_ <- capsule -< event
   state_ <- safely $ restartGame init -< (event, vel_)
-  returnA -< GameModel {state = state_, velScale = vel_, gameOverElapsed = 0}
+  returnA -< GameModel {state = state_, velScale = vel_}
 
 rhine :: Rhine GlossConc (UserClock `SequentialClock` (GameClock `SequentialClock` VisualizationClock)) () ()
 rhine =
