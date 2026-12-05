@@ -24,8 +24,8 @@ type GameOutput = GameState
 -- | Run the game that still has moves ('gameAlive'), until ('switch')
 -- there are no more moves ('outOfMoves'), in which case the game is over
 -- and needs to be restarted ('restartGame')
-wholeGame :: () -> SF GameSF GameOutput
-wholeGame () = switch
+wholeGame :: SF GameSF GameOutput
+wholeGame = switch
   (runGame (initialGameState) >>> (identity &&& failureCond))
   (restartGame)
 
@@ -42,16 +42,16 @@ isGameOver state = y < bottom - 30 || y > top + 30 || x > rightMax + 30 || x < l
 restartGame :: GameState -> SF GameSF GameOutput
 restartGame s = switch
   (gameOver s &&& after 5 ())
-  (const $ wholeGame ())
+  (const $ wholeGame)
 
 gameOver :: GameState -> SF a GameState
 gameOver s = arr $ const $ s { status = GameOver }
 
 -- | Run the game, keeping the internal state using dHold, updating the game state based on user's input (if any)
 runGame :: GameState -> SF GameSF GameOutput
-runGame state = proc (input, v) -> do
-  rec currentState <- dHold state -< gameUpdated
-      physicsUpdated <- physics (vel $ ball state)-< (currentState, v)
+runGame initial = proc (input, v) -> do
+  rec currentState <- dHold initial -< gameUpdated
+      physicsUpdated <- physics (vel $ ball initial)-< (currentState, v)
       gameUpdated <- arr update -< (physicsUpdated, input)
 
   returnA -< currentState
@@ -145,7 +145,7 @@ updateCapsule (inc, state) =
 capsule:: SF (Event Int) Int
 capsule = proc(input) -> do
   rec 
-    state <- dHold 0 -< updated
+    state <- dHold 1 -< updated
     updated <- arr updateCapsule -< (input, state)
     
   returnA -< state
