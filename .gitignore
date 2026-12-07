@@ -2,7 +2,7 @@
 .vscode/
 dist-newstyle/
 *~
-/elm-stuff/
+elm-stuff/
 .vscode
 *~
 dist/
