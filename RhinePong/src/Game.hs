@@ -20,7 +20,7 @@ import Prelude hiding (take)
 import Dimensions (top, bottom, rightMax, leftMax, ballRadius)
 import Rendering (drawModel)
 import Types
-import GHC.Float (float2Double)
+import GHC.Float (float2Double, int2Double)
 import Control.Monad (guard, void)
 import Control.Exception (evaluate)
 import Control.Concurrent.Async (async)
@@ -64,8 +64,7 @@ normalizeVelocity (x, y) speedLevel
   | otherwise = (x * target / magnitude, y * target / magnitude)
   where
     magnitude = sqrt (x * x + y * y)
-    target = defaultSpeed * intToDouble speedLevel
-    intToDouble n = fromIntegral (max 1 n)
+    target = defaultSpeed * int2Double speedLevel
 
 
 -- Rising edge: emit 'Just()' only when a 'Bool' changes from False to True.

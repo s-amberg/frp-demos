@@ -43,7 +43,7 @@ rect w h = polygon $ rectanglePath w h
 drawWall w h = color wallColor $ rect w h
 
 ballPic :: Picture
-ballPic = (pictures [color ballColor $ circleSolid (int2Float ballRadius)])
+ballPic = (pictures [color ballColor $ thickCircle (int2Float ballRadius) 2])
 
 drawBall :: (Double, Double) -> Picture -> Picture
 drawBall (x, y) ball = translate (double2Float x) (double2Float y) ball
@@ -77,7 +77,7 @@ drawGameIO :: GameState -> IO Picture
 drawGameIO gameState = do
   image <- loadImageIO gameState
   return $ pictures $ 
-        [ drawBall b image
+        [ drawBall b (pictures [image, ballPic])
         , translate 0 (wallWidth/2) (drawWall (wallWidth + wallHeight) wallHeight)
         , translate 0 (-wallWidth/2) (drawWall (wallWidth + wallHeight) wallHeight)
         , translate (-wallWidth/2) 0  (drawWall wallHeight (wallWidth - wallHeight))
@@ -98,9 +98,9 @@ drawCapsule v = pictures [color black $ scale 0.1 0.1 $ text $ "Velocity: " ++ s
 
 
 loadImage:: GameState -> IO Picture
-loadImage gameState = loadBMP (imagePath $ dir $ gameState)
+loadImage gameState = loadBMP (imagePath $ dir $ gameState) 
   where
-    base = "resources/"
+    base = "resources/maelle-50x-"
     dirStr Types.Left = "left"
     dirStr Types.Right = "right"
     imagePath d = base ++ (dirStr d) ++ ".bmp"
@@ -109,9 +109,4 @@ loadImageIO:: GameState -> IO Picture
 loadImageIO gameState = do
   
   if (dir $ gameState) == Types.Right then threadDelay (1 * 10^5) else return()
-  loadBMP (imagePath $ dir $ gameState)
-  where
-    base = "resources/"
-    dirStr Types.Left = "left"
-    dirStr Types.Right = "right"
-    imagePath d = base ++ (dirStr d) ++ ".bmp"
+  loadImage gameState

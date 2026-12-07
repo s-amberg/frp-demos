@@ -30,7 +30,7 @@ drawWall :: Float -> Float -> Picture
 drawWall w h = color wallColor (rect w h)
 
 ballPic :: Picture
-ballPic = (pictures [color ballColor $ circle (int2Float ballRadius)])
+ballPic = (pictures [color ballColor $ thickCircle (int2Float ballRadius) 2])
 
 drawBall :: (Double, Double) -> Picture -> Picture
 drawBall (x, y) ball = translate (double2Float x) (double2Float y) ball
@@ -77,7 +77,7 @@ drawModel model = (drawGame . state) model >>= \gamePic ->
 loadImage:: GameState -> IO Picture
 loadImage gameState = loadBMP (imagePath $ dir $ gameState) 
   where
-    base = "resources/"
+    base = "resources/maelle-50x-"
     dirStr Types.Left = "left"
     dirStr Types.Right = "right"
     imagePath d = base ++ (dirStr d) ++ ".bmp"

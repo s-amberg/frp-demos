@@ -68,13 +68,10 @@ defaultSpeed = 15
 
 normalizeSpeed (x, y) vel 
   | magnitude == 0 = (target, 0)
-  | otherwise = (x * target / magnitude, y * target / magnitude) 
+  | otherwise = (x * target / magnitude, y * target / magnitude)
   where
     magnitude = sqrt (x*x + y*y)
     target = defaultSpeed * vel
-    result = if magnitude == 0
-        then (target, 0)
-        else (x * target / magnitude, y * target / magnitude)
 
 vecMult (x, y) n = (x * n, y * n)  
 
@@ -145,7 +142,7 @@ updateCapsule (inc, state) =
 capsule:: SF (Event Int) Int
 capsule = proc(input) -> do
   rec 
-    state <- dHold 1 -< updated
+    state <- dHold 0 -< updated
     updated <- arr updateCapsule -< (input, state)
     
   returnA -< state

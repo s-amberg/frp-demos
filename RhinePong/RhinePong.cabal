@@ -17,6 +17,8 @@ build-type:     Simple
 extra-source-files:
     README.md
     resources/left.bmp
+    resources/maelle-50x-left.bmp
+    resources/maelle-50x-right.bmp
     resources/right.bmp
 
 source-repository head
