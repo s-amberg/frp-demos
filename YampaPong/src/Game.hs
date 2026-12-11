@@ -18,18 +18,12 @@ initialGameState = GameState {
 }
 
 
-type GameSF = (GameInput, Int)
-type GameOutput = GameState
-
--- | Run the game that still has moves ('gameAlive'), until ('switch')
--- there are no more moves ('outOfMoves'), in which case the game is over
--- and needs to be restarted ('restartGame')
-wholeGame :: SF GameSF GameOutput
+wholeGame :: SF (GameInput, Int) GameState
 wholeGame = switch
   (runGame (initialGameState) >>> (identity &&& failureCond))
   (restartGame)
 
-failureCond :: SF GameOutput (Event GameState)
+failureCond :: SF GameState (Event GameState)
 failureCond = proc s -> do
   lost <- edge -< isGameOver s
   returnA -< (lost `tag` s)
@@ -39,7 +33,7 @@ isGameOver state = y < bottom - 30 || y > top + 30 || x > rightMax + 30 || x < l
     where (x, y) = pos $ ball state
 
 -- | When the game is lost we want to show the GameOver text for some time and then restart the game
-restartGame :: GameState -> SF GameSF GameOutput
+restartGame :: GameState -> SF (GameInput, Int) GameState
 restartGame s = switch
   (gameOver s &&& after 5 ())
   (const $ wholeGame)
@@ -48,7 +42,7 @@ gameOver :: GameState -> SF a GameState
 gameOver s = arr $ const $ s { status = GameOver }
 
 -- | Run the game, keeping the internal state using dHold, updating the game state based on user's input (if any)
-runGame :: GameState -> SF GameSF GameOutput
+runGame :: GameState -> SF (GameInput, Int) GameState
 runGame initial = proc (input, v) -> do
   rec currentState <- dHold initial -< gameUpdated
       physicsUpdated <- physics (vel $ ball initial)-< (currentState, v)
