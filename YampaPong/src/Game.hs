@@ -6,7 +6,7 @@ import FRP.Yampa
 
 import Types
 import Dimensions
-import GHC.Float (double2Float, double2Int, int2Double)
+import GHC.Float (double2Int, int2Double)
 
 initialGameState :: GameState
 initialGameState = GameState {
@@ -16,7 +16,6 @@ initialGameState = GameState {
     status = InProgress,
     dir = Types.Left
 }
-
 
 wholeGame :: SF (GameInput, Int) GameState
 wholeGame = switch

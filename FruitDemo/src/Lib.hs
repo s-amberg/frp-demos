@@ -124,8 +124,8 @@ pbgame = wxHBox $ proc (vel,restart) -> do
 
 -- The game-control GUI: widgets for controlling
 -- the speed of the ball and restarting the game.
-pbcontrol :: WXGUI (Event ()) (Double,Event ())
-pbcontrol = wxVBox $ proc gameOver -> do
+capsule :: WXGUI (Event ()) (Double,Event ())
+capsule = wxVBox $ proc gameOver -> do
   rec _ <- wxtext id -< (ttext ("Speed: " ++ (show vel))) 
       v <- wxslider Vert 1 10 (sselection 5) -< id
       let vel = (fromIntegral v / 10)
@@ -135,11 +135,11 @@ pbcontrol = wxVBox $ proc gameOver -> do
   returnA -< (vel,playAgain)
 
 -- The top-level GUI: puts it all together.
-paddleBall :: WXGUI () ()
-paddleBall = wxHBox $ proc _ -> do
+game :: WXGUI () ()
+game = wxHBox $ proc _ -> do
   rec gameOver <- wxBox pbgame -< (vel,playAgain)
-      (vel,playAgain) <- wxBox pbcontrol -< gameOver
+      (vel,playAgain) <- wxBox capsule -< gameOver
   returnA -< ()
 
 runScreen :: IO ()
-runScreen = startGUI "PaddleBall" paddleBall
+runScreen = startGUI "Pong" game

@@ -2,18 +2,15 @@
 
 module Main (main) where
 
-import FRP.Yampa
+import FRP.Yampa hiding(event)
 import qualified Graphics.Gloss.Interface.IO.Game as G
 import Graphics.Gloss
 
 import GlossInterface
-import Types
+import Types hiding(vel)
 import Rendering
 import Game
 import GHC.Float (float2Double)
-import qualified Graphics.Gloss.Interface.IO.Game as G
-import qualified Graphics.Gloss.Interface.IO.Game as G
-import qualified Graphics.Gloss.Interface.IO.Game as G
 
 main :: IO ()
 main = do
@@ -21,45 +18,24 @@ main = do
       (InWindow "Pong" (gameWidth, (gameWidth + 100)) (200, 200))
       white
       30
-      (mainSFCapIO)
-
--- mainSF :: () -> SF (Event InputEvent) Picture
--- mainSF _ = proc (input) -> do
---   game <- gameSF () -< input
---   capsule <- siblingMainSF () -< input
---   returnA -< (pictures [(game), translate 0 300 capsule])
-
-mainSFCap :: SF (Event InputEvent) Picture
-mainSFCap = proc (input) -> do
-  capsule <- encapsulateMainSF -< input
-  let capsulePic = drawCapsule capsule
-  game <- gameSF -< (input, capsule)
-  returnA -< (pictures [(game), translate 0 100 capsulePic])
-
-gameSF :: SF (Event InputEvent, Int) Picture
-gameSF = first parseInputMain >>> wholeGame >>> (arr drawGame)
-
+      (mainSF)
 
 drawIO :: IO Picture -> Picture -> IO Picture
 drawIO picIO pic = picIO >>= \x -> return $ pictures [x, pic]
 
 -- main but with a long running IO operation. 
 -- Because SF is pure we cannot perform IO in it, so either main SF or rendering has to be IO
-mainSFCapIO :: SF (Event InputEvent) (IO Picture)
-mainSFCapIO = proc (input) -> do
-  vel <- encapsulateMainSF -< input
-  let capsulePic = drawCapsule vel
-  gamePic <- gameSFIO -< (input, vel)
+mainSF :: SF (Event InputEvent) (IO Picture)
+mainSF = proc (input) -> do
+  (vel, capsulePic) <- capsuleSF -< input
+  gamePic <- gameSF -< (input, vel)
   returnA -< drawIO gamePic (translate 0 100 capsulePic)
 
-gameSFIO :: SF (Event InputEvent, Int) (IO Picture)
-gameSFIO = first parseInputMain >>> wholeGame >>> (arr drawGameIO)
+gameSF :: SF (Event InputEvent, Int) (IO Picture)
+gameSF = first parseInputMain >>> wholeGame >>> (arr drawGameIO)
 
-encapsulateMainSF :: SF (Event InputEvent) Int
-encapsulateMainSF = parseInputCapsule >>> capsule
-
-siblingMainSF :: SF (Event InputEvent) Picture
-siblingMainSF = parseInputCapsule >>> capsule >>> (arr drawCapsule)
+capsuleSF :: SF (Event InputEvent) (Int, Picture)
+capsuleSF = parseInputCapsule >>> capsule >>> identity &&& arr drawCapsule
 
 parseInputMain :: SF (Event InputEvent) GameInput
 parseInputMain = arr $ \event ->
